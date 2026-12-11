@@ -22,34 +22,39 @@ float deltaMax = (1.0/30);
 // The cap is enforced by the plugin itself so it doesn't depend on emulator
 // frame-limit settings, which are unreliable on Android.
 static constexpr bool LockTo30Fps = true;
-static constexpr s64 FrameLimitNanoseconds = 1000000000LL / 30;
+// svcGetSystemTick runs at 19.2 MHz on Switch hardware and on the emulators
+// that matter here. Keep the pacing grid in ticks so we never convert absolute
+// ticks to nanoseconds (that helper is only meant for short durations).
+static constexpr s64 FrameLimitTicks = 19200000LL / 30;
 
-static s64 nextFrameDeadline = 0;
+static nn::os::Tick nextFrameDeadline = nn::os::Tick(0);
 
 static void LimitPresentationTo30Fps() {
-	s64 now = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick()).GetNanoSeconds();
+	nn::os::Tick now = nn::os::GetSystemTick();
 
 	// First frame, a frame that was already late (GPU bound), or a resume from
 	// pause/loading: start a new pacing grid instead of trying to catch up.
 	// This keeps the no-spiral behaviour of the dynamic game speed code.
-	if (nextFrameDeadline == 0 || now >= nextFrameDeadline) {
-		nextFrameDeadline = now + FrameLimitNanoseconds;
+	if (nextFrameDeadline == nn::os::Tick(0) || now >= nextFrameDeadline) {
+		nextFrameDeadline = now + nn::os::Tick(FrameLimitTicks);
 		return;
 	}
 
 	do {
-		svcSleepThread(nextFrameDeadline - now);
-		now = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick()).GetNanoSeconds();
+		// At most one frame remains here, so converting this duration is safe.
+		svcSleepThread(nn::os::ConvertToTimeSpan(nextFrameDeadline - now).GetNanoSeconds());
+		now = nn::os::GetSystemTick();
 	} while (now < nextFrameDeadline);
 
 	// Advance on a fixed grid, so sleep overshoot is compensated by the next
 	// frame and the average stays at 30 FPS. If the thread overslept by more
 	// than a whole frame, restart the grid.
-	if (now >= nextFrameDeadline + FrameLimitNanoseconds) {
-		nextFrameDeadline = now + FrameLimitNanoseconds;
+	nn::os::Tick nextDeadline = nextFrameDeadline + nn::os::Tick(FrameLimitTicks);
+	if (now >= nextDeadline) {
+		nextFrameDeadline = now + nn::os::Tick(FrameLimitTicks);
 	}
 	else {
-		nextFrameDeadline += FrameLimitNanoseconds;
+		nextFrameDeadline = nextDeadline;
 	}
 }
 
