@@ -1,26 +1,88 @@
-# Xenoblade2DynFPS
-exlaunch plugin for Xenoblade Chronicles 2 that is taking naive approach at adjusting game speed dynamically.
+# Xenoblade2RP5Fix — locked 30 FPS dynamic-speed build
 
-It's adjusted for Western release, version 2.1.0
+Fork of [masagrator/Xenoblade2DynFPS](https://github.com/masagrator/Xenoblade2DynFPS) aimed at
+Android Switch emulators (Eden / Citron / Sudachi / Yuzu) on Retroid Pocket 5 class devices.
 
-Main points of using this plugin:
-- Gameplay speed is adjusted to framerate on frame-to-frame basis without any smoothing implemented
+Adjusted for the Western release of Xenoblade Chronicles 2, version **2.1.0**.
+
+## What this fork changes
+
+The upstream plugin ties the game's internal vSync to the nvn present interval. That makes the
+game target 60 FPS and use its frame-time-driven game speed logic. Keeping the engine out of its
+native double-buffered 30 FPS limiter is what fixes the 30 → 20 → 10 FPS drops that only go away
+after pausing and unpausing.
+
+This fork keeps that internal 60 Hz pacing (and all of the dynamic game speed / UI / foliage
+adjustments), but caps presentation to **30 FPS inside the plugin**. The cap delays each present
+to the next 30 FPS slot instead of setting the engine's vSync back to 2, so the emulator never
+falls back into the unstable limiter. In practice this gives a locked ~30 FPS with the stability
+improvement of the 60 FPS mode, without relying on the emulator's own frame limiter (which is
+unreliable on Android).
+
+The release is built with `-DCLEAN` (the recommended emulator configuration). The dynamic
+resolution hook that replaces GPU frametime with CPU frametime is only valid above 30 FPS, so it is
+not installed; the game's native 30 FPS dynamic resolution is used instead.
+
+## Install (Android emulators)
+
+The zip contains:
+
+```
+0100E95004038000/
+└── exefs/
+    ├── main.npdm
+    └── subsdk9
+```
+
+1. Extract the zip.
+2. Put the `0100E95004038000` folder in the emulator's per-game mod folder, or use the emulator's
+   "Import mod" / "Open mod data location" action:
+   - Yuzu / Eden / Citron / Sudachi: `<emulator data>/load/0100E95004038000/`
+3. Make sure the mod is enabled for Xenoblade Chronicles 2 in the game's Add-ons tab.
+4. Turn off any other FPS cap / speed limit in the emulator and keep emulation speed at 100%.
+   This plugin provides the 30 FPS cap itself.
+
+The game must be the Western version **2.1.0** (title ID `0100E95004038000`).
+
+For **real Switch hardware** use the upstream project's release instead. This fork is specifically
+tuned for emulator presentation timing.
+
+## Building
+
+Requires devkitPro with devkitA64 and libnx. The plugin uses the exlaunch framework bundled in this
+repo.
+
+```sh
+make release
+```
+
+The release target builds the `CLEAN` variant and writes
+`deploy/XC2-DynFPS-CLEAN-30FPS-2.1.0.zip` with the correct title ID layout.
+
+Notes:
+- Build with devkitA64 `20230622` (the toolchain used by upstream). Newer GCC releases reject this
+  older codebase.
+- The `main.npdm` in the repo root is used for the release; the npdm generated from the JSON has
+  incomplete permissions.
+
+## Upstream features
+
+- Gameplay speed is adjusted to framerate on a frame-to-frame basis without any smoothing
 - Cutscenes are automatically locked to 30 FPS
 - UI speed is adjusted to framerate
 - Foliage movement is adjusted to framerate
-- Gameplay dynamic resolution GPU rendering frametime was replaced by CPU frametime with some tweaks to match better dynamic resolution expectations. Cutscenes still rely on GPU frametime because at 30 FPS it gives better results. 
+- Gameplay dynamic resolution GPU rendering frametime was replaced by CPU frametime with some
+  tweaks to match better dynamic resolution expectations. Cutscenes still rely on GPU frametime
+  because at 30 FPS it gives better results.
 
-Known issues that probably will never be fixed:
-- Game has big issues with fluid asset streaming, so it can affect stability of speed calculation at higher framerates (> 50 FPS)
-- Billboards speed like mist and fire is still tied to framerate, this is probably calculated on shader side
+## Known issues (inherited from upstream)
 
-For **EMULATORS** it is recommended to use this release:<br>
-https://github.com/masagrator/Xenoblade2DynFPS/releases/tag/1.0.0-CLEAN <br>
-It has some skeleton to support 120 FPS game speed adjustments, but I guess they would need refining from somebody who knows how to achieve 120 FPS in Xenoblade Chronicles 2 without breaking game.
+- The game has big issues with fluid asset streaming, so it can affect stability of speed
+  calculation at higher framerates (> 50 FPS). The 30 FPS lock also removes most of this.
+- Billboard speeds like mist and fire are still tied to framerate; this is probably calculated on
+  the shader side.
 
-Plugin also ties internal vSync with nvn interval, so at default game runs at 60 FPS with this plugin. You can use FPSLocker or emulator settings to lock it back to 30 FPS. Don't lower res in lib_nx.ini, it will make your experience worse since whenever CPU will have an issue with maintaining stable framepacing, it will drop res to lower possible until framepacing will stabilize. And in some sceneries it's not possible without big bump in RAM clocks. Lowering res in most cases doesn't help enough to justify doing this.
+## Credits
 
-If you are compiling this plugin, use `main.npdm` from root of repo instead from `deploy` folder.
-
-# How to install
-Copy folder `0100E95004038000` to `atmosphere/contents/` on sdcard. Run game
+Original plugin by [MasaGratoR](https://github.com/masagrator). This fork only changes the frame
+pacing / packaging for emulator use.

@@ -1,0 +1,6 @@
+build/
+deploy/
+work.elf
+work.map
+work.nso
+work.npdm

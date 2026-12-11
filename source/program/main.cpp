@@ -16,6 +16,43 @@ float* windGrassFactorPtr = 0;
 int presentInterval = 2;
 float deltaMax = (1.0/30);
 
+// This build keeps the game running with the plugin's "60 FPS" internal pacing
+// (vSync stays tied to the nvn present interval, so the engine never enters the
+// unstable double-vblank limiter), but caps the actual presentation to 30 FPS.
+// The cap is enforced by the plugin itself so it doesn't depend on emulator
+// frame-limit settings, which are unreliable on Android.
+static constexpr bool LockTo30Fps = true;
+static constexpr s64 FrameLimitNanoseconds = 1000000000LL / 30;
+
+static s64 nextFrameDeadline = 0;
+
+static void LimitPresentationTo30Fps() {
+	s64 now = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick()).GetNanoSeconds();
+
+	// First frame, a frame that was already late (GPU bound), or a resume from
+	// pause/loading: start a new pacing grid instead of trying to catch up.
+	// This keeps the no-spiral behaviour of the dynamic game speed code.
+	if (nextFrameDeadline == 0 || now >= nextFrameDeadline) {
+		nextFrameDeadline = now + FrameLimitNanoseconds;
+		return;
+	}
+
+	do {
+		svcSleepThread(nextFrameDeadline - now);
+		now = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick()).GetNanoSeconds();
+	} while (now < nextFrameDeadline);
+
+	// Advance on a fixed grid, so sleep overshoot is compensated by the next
+	// frame and the average stays at 30 FPS. If the thread overslept by more
+	// than a whole frame, restart the grid.
+	if (now >= nextFrameDeadline + FrameLimitNanoseconds) {
+		nextFrameDeadline = now + FrameLimitNanoseconds;
+	}
+	else {
+		nextFrameDeadline += FrameLimitNanoseconds;
+	}
+}
+
 
 HOOK_DEFINE_TRAMPOLINE(SetDRRes) {
 
@@ -89,7 +126,18 @@ HOOK_DEFINE_TRAMPOLINE(EndFramebuffer) {
 			*vSync_old = 2;
 			presentInterval = 2;
 		}
-		
+
+		// The original game's 30 FPS limiter (vSync == 2) is what gets stuck at
+		// 20/10 FPS on emulators until the game is paused and resumed. Keep the
+		// plugin's internal vSync handling untouched so the engine stays on its
+		// stable 1-vblank pacing, then enforce the 30 FPS limit here by delaying
+		// the present to the next 30 FPS slot instead of asking the engine to
+		// drop vblanks. Delaying before the present keeps presentations evenly
+		// spaced even when frame work time varies.
+		if (LockTo30Fps) {
+			LimitPresentationTo30Fps();
+		}
+
 		return Orig(_this);
 
 	}
@@ -165,7 +213,13 @@ extern "C" void exl_main(void* x0, void* x1) {
 	GetGpuTimeInNS_ptr = (void*)exl::util::modules::GetTargetOffset(0x6F489C);
 
 	#ifndef CLEAN
-	SetDRRes::InstallAtOffset(0x7E2B84);
+	// The dynamic resolution hook replaces GPU frametime with CPU frametime,
+	// which only makes sense when the game is running above 30 FPS. With the
+	// 30 FPS lock the game's native 30 FPS dynamic resolution is correct, so
+	// installing this hook would just continuously drop resolution.
+	if constexpr (!LockTo30Fps) {
+		SetDRRes::InstallAtOffset(0x7E2B84);
+	}
 	SyncWait::InstallAtOffset(0x7029F8);
 	nvnSyncWait_ptr = (void*)(exl::util::GetSdkModuleInfo().m_Total.m_Start + 0x2C8360);
 	#endif

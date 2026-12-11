@@ -43,3 +43,11 @@ include $(MK_PATH)/$(MK_NAME)
 include $(MK_PATH)/common.mk
 include $(MK_PATH)/deploy.mk
 include $(MK_PATH)/npdm.mk
+
+# Build the CLEAN (emulator) variant and package it as an installable zip:
+#   make release
+.PHONY: release
+release:
+	@$(MAKE) clean
+	@$(MAKE) -j$(shell nproc) CLEAN="-DCLEAN"
+	@$(PYTHON) $(SCRIPTS_PATH)/package-release.py
