@@ -25,20 +25,21 @@ not installed; the game's native 30 FPS dynamic resolution is used instead.
 
 ## Install (Android emulators)
 
-The zip contains:
+The zip contains one mod folder:
 
 ```
-0100E95004038000/
+XC2-30FPS-CLEAN/
 └── exefs/
     ├── main.npdm
     └── subsdk9
 ```
 
-1. Extract the zip.
-2. Put the `0100E95004038000` folder in the emulator's per-game mod folder, or use the emulator's
-   "Import mod" / "Open mod data location" action:
-   - Yuzu / Eden / Citron / Sudachi: `<emulator data>/load/0100E95004038000/`
-3. Make sure the mod is enabled for Xenoblade Chronicles 2 in the game's Add-ons tab.
+1. Extract the zip somewhere on the device or PC.
+2. In the emulator's game properties, open the **Add-ons / Mods** page and install a mod from
+   folder, selecting the `XC2-30FPS-CLEAN` folder (the folder that directly contains `exefs`).
+   - Or copy the folder manually into the per-game mod directory:
+     `<emulator data>/load/0100E95004038000/XC2-30FPS-CLEAN/`
+3. Make sure the mod is enabled for Xenoblade Chronicles 2 in the Add-ons tab.
 4. Turn off any other FPS cap / speed limit in the emulator and keep emulation speed at 100%.
    This plugin provides the 30 FPS cap itself.
 

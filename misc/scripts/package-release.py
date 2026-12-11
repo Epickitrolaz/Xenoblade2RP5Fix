@@ -5,7 +5,7 @@ import os
 import sys
 import zipfile
 
-TITLE_ID = "0100E95004038000"
+MOD_DIR = "XC2-30FPS-CLEAN"
 RELEASE_NAME = "XC2-DynFPS-CLEAN-30FPS-2.1.0"
 
 DEPLOY_DIR = "deploy"
@@ -20,9 +20,11 @@ def main():
             print("Missing build output: {}".format(path), file=sys.stderr)
             return 1
 
+    # Emulators treat each subdirectory of load/<title id>/ as one mod, and the
+    # mod directory itself must contain exefs/ directly.
     with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.write(NPDM_PATH, "{}/exefs/main.npdm".format(TITLE_ID))
-        archive.write(SUBSDK9_PATH, "{}/exefs/subsdk9".format(TITLE_ID))
+        archive.write(NPDM_PATH, "{}/exefs/main.npdm".format(MOD_DIR))
+        archive.write(SUBSDK9_PATH, "{}/exefs/subsdk9".format(MOD_DIR))
 
     with open(ZIP_PATH, "rb") as release:
         digest = hashlib.sha256(release.read()).hexdigest()
